@@ -7,9 +7,6 @@
 # Safeguard
 set -euo pipefail
 IFS=$'\n\t'
-
-# Set empty variables
-LUNARIS_MOTION_CONFIG_APPLY_STATIC=""
 # }}}
 
 # Variables {{{
@@ -17,26 +14,10 @@ LUNARIS_MOTION_CONFIG_APPLY_STATIC=""
 # Directories
 LUNARIS_MOTION_CACHE_DIR="$HOME/.cache/lunaris/motion"
 LUNARIS_MOTION_SYSTEM_DIR="/etc/lunaris/motion"
-LUNARIS_MOTION_CONFIG_DIR="$HOME/.config/lunaris/motion"
 
 # Files
 LUNARIS_MOTION_FRAME_FILE="$LUNARIS_MOTION_CACHE_DIR/frame.png"
 LUNARIS_MOTION_SOCKET_FILE="/run/user/$UID/lunaris-motion.sock"
-# }}}
-
-# Configuration {{{
-
-# Create directories
-mkdir -p "$LUNARIS_MOTION_CACHE_DIR" "$LUNARIS_MOTION_CONFIG_DIR"
-
-# Check for user configuration
-if [[ -f "$LUNARIS_MOTION_CONFIG_DIR/config.sh" ]]; then
-  # shellcheck disable=SC1091
-  source "$LUNARIS_MOTION_CONFIG_DIR/config.sh"
-elif [[ -f "$LUNARIS_MOTION_SYSTEM_DIR/config/config.sh" ]]; then
-  # shellcheck disable=SC1091
-  source "$LUNARIS_MOTION_SYSTEM_DIR/config/config.sh"
-fi
 # }}}
 
 # Functions {{{
@@ -58,9 +39,7 @@ workshop_dir(){
   local workshop_path="steamapps/workshop/content/431960"
 
   # Check for workshop directory
-  if [[ -d "$LUNARIS_MOTION_CONFIG_WORKSHOP_DIR" ]]; then
-    wallpaper_dir="$LUNARIS_MOTION_CONFIG_WORKSHOP_DIR"
-  elif [[ -d "$steam_path/$workshop_path" ]]; then
+  if [[ -d "$steam_path/$workshop_path" ]]; then
     wallpaper_dir="$steam_path/$workshop_path"
    elif [[ -d "$steam_flatpak_path/$workshop_path" ]]; then
     wallpaper_dir="$steam_flatpak_path/$workshop_path"
@@ -72,9 +51,7 @@ workshop_dir(){
 
 videos_dir(){
   # Check for video directory
-  if [[ -d "$LUNARIS_MOTION_CONFIG_VIDEO_DIR" ]]; then
-    wallpaper_dir="$LUNARIS_MOTION_CONFIG_VIDEO_DIR"
-  elif [[ -d "$(xdg-user-dir VIDEOS)/lunaris-motion" ]]; then
+  if [[ -d "$(xdg-user-dir VIDEOS)/lunaris-motion" ]]; then
     wallpaper_dir="$(xdg-user-dir VIDEOS)/lunaris-motion"
   elif [[ -d "$HOME/Videos/lunaris-motion" ]]; then
     wallpaper_dir="$HOME/Videos/lunaris-motion"
@@ -101,10 +78,7 @@ select_wallpaper(){
 
 # Player {{{
 
-player()
-{
-  local player_config
-
+player(){
   # Source cached selection
   if [[ -f "$LUNARIS_MOTION_CACHE_DIR/last" ]]; then
     # shellcheck disable=SC1091
@@ -115,12 +89,8 @@ player()
   fi
 
   # Check for mpv config
-  if [[ -f "$LUNARIS_MOTION_CONFIG_PLAYER_DIR/mpv.conf" ]]; then
-    player_config="$LUNARIS_MOTION_CONFIG_PLAYER_DIR"
-  elif [[ -f "$LUNARIS_MOTION_SYSTEM_DIR/mpv/mpv.conf" ]]; then
-    player_config="$LUNARIS_MOTION_SYSTEM_DIR/mpv"
-  else
-    log "[ERROR]: Player configuration not found"
+  if [[ ! -f "$LUNARIS_MOTION_SYSTEM_DIR/mpv/mpv.conf" ]]; then
+    log "[ERROR]: Mpv configuration not found"
     exit 1
   fi
 
@@ -139,7 +109,7 @@ player()
 
     # Start new player
     xwinwrap -b -d -fdt -fs -nf -ovr -s -sp -st -- \
-      mpv -wid WID "$LUNARIS_MOTION_FILE" --config-dir="$player_config" --input-ipc-server="$LUNARIS_MOTION_SOCKET_FILE" --script="$LUNARIS_MOTION_SYSTEM_DIR/mpv/lunaris-motion.lua" \
+      mpv -wid WID "$LUNARIS_MOTION_FILE" --config-dir="$LUNARIS_MOTION_SYSTEM_DIR/mpv" --input-ipc-server="$LUNARIS_MOTION_SOCKET_FILE" --script="$LUNARIS_MOTION_SYSTEM_DIR/mpv/lunaris-motion.lua" \
       --fullscreen --panscan=1 --no-audio --loop \
       --input-default-bindings=no --osc=no --osd-level=0 --terminal=no 2>/dev/null
   fi
@@ -236,33 +206,16 @@ daemon()
 # Quit {{{
 quit()
 {
-  # Set static image as wallpaper
-  if [[ "$LUNARIS_MOTION_CONFIG_APPLY_STATIC" == "true" ]]; then
-    # Generate frame
-    extract_frame
+  # Generate frame
+  extract_frame
 
-    # Apply wallpaper
-    xwallpaper --zoom "$LUNARIS_MOTION_FRAME_FILE"
-  fi
+  # Apply wallpaper
+  xwallpaper --zoom "$LUNARIS_MOTION_FRAME_FILE"
 
   # Run cleanup
   cleanup
 }
 
-# }}}
-
-# Config {{{
-
-gen_config()
-{
-  # Create backup
-  if [[ -f "$LUNARIS_MOTION_CONFIG_DIR/config.sh" ]]; then
-    cp "$LUNARIS_MOTION_CONFIG_DIR/config.sh" "$LUNARIS_MOTION_CONFIG_DIR/config.sh.bak"
-  fi
-
-  # Copy example config
-  cp "$LUNARIS_MOTION_SYSTEM_DIR/config/config.sh" "$LUNARIS_MOTION_CONFIG_DIR/"
-}
 # }}}
 
 # Help {{{
@@ -276,6 +229,7 @@ USAGE:
 COMMANDS:
   -w|--workshop      Select wallpaper from workshop
   -v|--video         Select wallpaper from videos
+  -vd|--video-directory Select wallpaper from a directory
   -r|--restore       Restore last wallpaper with daemon
   -d|--daemonless    Restore last wallpaper without daemon
   -k|--kill          Kill wallpaper
@@ -283,8 +237,6 @@ COMMANDS:
   --play             Resume wallpaper
   --pause            Pause wallpaper
   --frame            Extract current wallpaper frame
-
-  --gen-config       Generate example config
 
   -h|--help          Display this help message
 
@@ -296,60 +248,76 @@ EOF
 
 # Master {{{
 
-case "${1:-}" in
-  -w | --workshop)
-    workshop_dir
-    select_wallpaper
-    player
-    daemon
-  ;;
+while [[ $# -gt 0 ]]; do
+  case "${1:-}" in
+    -w | --workshop)
+      workshop_dir
+      select_wallpaper
+      player
+      daemon
+      shift 1
+    ;;
 
-  -v | --video)
-    videos_dir
-    select_wallpaper
-    player
-    daemon
-  ;;
+    -v | --video)
+      videos_dir
+      select_wallpaper
+      player
+      daemon
+      shift 1
+    ;;
 
-  -r | --restore)
-    cleanup
-    player
-    daemon
-  ;;
+    -vd | --video-directory)
+      wallpaper_dir="${2:-}"
+      select_wallpaper
+      player
+      daemon
+      shift 2
+    ;;
 
-  -d | --daemonless)
-    cleanup
-    player
-  ;;
+    -r | --restore)
+      cleanup
+      player
+      daemon
+      shift 1
+    ;;
 
-  --play)
-    player_play
-  ;;
+    -d | --daemonless)
+      cleanup
+      player
+      shift 1
+    ;;
 
-  --pause)
-    player_pause
-  ;;
+    --play)
+      player_play
+      shift 1
+    ;;
 
-  --frame)
-    extract_frame
-  ;;
+    --pause)
+      player_pause
+      shift 1
+    ;;
 
-  -k | --kill)
-    quit
-  ;;
+    --frame)
+      extract_frame
+      shift 1
+    ;;
 
-  -h | --help)
-    show_help
-    exit 0
-  ;;
+    -k | --kill)
+      quit
+      shift 1
+    ;;
 
-  --gen-config)
-    gen_config
-  ;;
+    -h | --help)
+      show_help
+      shift 1
+      exit 0
+    ;;
 
-  *)
-    show_help
-    exit 1
-  ;;
-esac
+    *)
+      show_help
+      shift 1
+      exit 1
+    ;;
+  esac
+done
 # }}}
