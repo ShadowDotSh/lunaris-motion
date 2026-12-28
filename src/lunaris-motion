@@ -50,62 +50,52 @@ log()
 }
 # }}}
 
-# Workshop {{{
+# Selection {{{
 
-workshop()
-{
-   local selected_workshop_file workshop_dir
+workshop_dir(){
+  local steam_path="$HOME/.local/share/Steam"
+  local steam_flatpak_path="$HOME/.var/app/com.valvesoftware.Steam/.local/share/Steam"
+  local workshop_path="steamapps/workshop/content/431960"
 
   # Check for workshop directory
   if [[ -d "$LUNARIS_MOTION_CONFIG_WORKSHOP_DIR" ]]; then
-    workshop_dir="$LUNARIS_MOTION_CONFIG_WORKSHOP_DIR"
-  elif [[ -d "$HOME/.local/share/Steam/steamapps/workshop/content/431960" ]]; then
-    workshop_dir="$HOME/.local/share/Steam/steamapps/workshop/content/431960"
-   elif [[ -d "$HOME/.var/app/com.valvesoftware.Steam/.local/share/Steam/steamapps/workshop/content/431960" ]]; then
-    workshop_dir="$HOME/.var/app/com.valvesoftware.Steam/.local/share/Steam/steamapps/workshop/content/431960"
+    wallpaper_dir="$LUNARIS_MOTION_CONFIG_WORKSHOP_DIR"
+  elif [[ -d "$steam_path/$workshop_path" ]]; then
+    wallpaper_dir="$steam_path/$workshop_path"
+   elif [[ -d "$steam_flatpak_path/$workshop_path" ]]; then
+    wallpaper_dir="$steam_flatpak_path/$workshop_path"
    else
     log "[ERROR]: Workshop directory not found"
     exit 1
   fi
-
-  # Select Wallpaper
-  selected_workshop_file="$(rofi -config "$LUNARIS_MOTION_SYSTEM_DIR/config/lunaris-motion.rasi" \
-    -show recursivebrowser -recursivebrowser-directory "$workshop_dir" 2>/dev/null)"
-
-  # Exit safeguard
-  [[ -z "$selected_workshop_file" ]] && exit 0
-
-  # Save on cache
-  printf 'LUNARIS_MOTION_FILE="%s"\n' "$selected_workshop_file" >"$LUNARIS_MOTION_CACHE_DIR/last"
 }
-# }}}
 
-# Videos {{{
-local_video()
-{
-  local video_dir
-
+videos_dir(){
   # Check for video directory
   if [[ -d "$LUNARIS_MOTION_CONFIG_VIDEO_DIR" ]]; then
-    video_dir="$LUNARIS_MOTION_CONFIG_VIDEO_DIR"
+    wallpaper_dir="$LUNARIS_MOTION_CONFIG_VIDEO_DIR"
   elif [[ -d "$(xdg-user-dir VIDEOS)/lunaris-motion" ]]; then
-    video_dir="$(xdg-user-dir VIDEOS)/lunaris-motion"
+    wallpaper_dir="$(xdg-user-dir VIDEOS)/lunaris-motion"
   elif [[ -d "$HOME/Videos/lunaris-motion" ]]; then
-    video_dir="$HOME/Videos/lunaris-motion"
+    wallpaper_dir="$HOME/Videos/lunaris-motion"
   else
     log "[ERROR]: Video directory not found"
     exit 1
   fi
+}
 
-	# Select video
-  selected_video_file="$(rofi -config "$LUNARIS_MOTION_SYSTEM_DIR/config/lunaris-motion.rasi" \
-	  -show filebrowser -filebrowser-directory "$video_dir" 2>/dev/null)"
+select_wallpaper(){
+  local selected
+
+  # Select Wallpaper
+  selected="$(rofi -config "$LUNARIS_MOTION_SYSTEM_DIR/config/lunaris-motion.rasi" \
+    -show recursivebrowser -recursivebrowser-directory "$wallpaper_dir" 2>/dev/null)"
 
   # Exit safeguard
-  [[ -z "$selected_video_file" ]] && exit 0
+  [[ -z "$selected" ]] && exit 0
 
   # Save on cache
-  printf 'LUNARIS_MOTION_FILE="%s"\n' "$selected_video_file" >"$LUNARIS_MOTION_CACHE_DIR/last"
+  printf 'LUNARIS_MOTION_FILE="%s"\n' "$selected" >"$LUNARIS_MOTION_CACHE_DIR/last"
 }
 # }}}
 
@@ -287,13 +277,15 @@ menu()
   # Handle selection
   case "$rofi_menu" in
     "󰓓 Workshop")
-      workshop
+      workshop_dir
+      select_wallpaper
       player
       daemon
     ;;
 
     "󰈫 Videos")
-      local_video
+      videos_dir
+      select_wallpaper
       player
       daemon
     ;;
@@ -358,13 +350,15 @@ EOF
 
 case "${1:-}" in
   -w | --workshop)
-    workshop
+    workshop_dir
+    select_wallpaper
     player
     daemon
   ;;
 
   -v | --video)
-    local_video
+    videos_dir
+    select_wallpaper
     player
     daemon
   ;;
