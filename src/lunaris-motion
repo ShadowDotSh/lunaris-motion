@@ -76,6 +76,9 @@ videos_dir(){
 select_wallpaper(){
   local selected
 
+  # Check for dependencies
+  deps rofi || return 1
+
   # Select Wallpaper
   selected="$(rofi -config "$config_dir/rofi.rasi" \
     -show recursivebrowser -recursivebrowser-directory "$wallpaper_dir" 2>/dev/null)"
@@ -91,6 +94,9 @@ select_wallpaper(){
 # Player {{{
 
 player(){
+  # Check for dependencies
+  deps lunaris-wrap mpv || return 1
+
   # Source cached selection
   if [[ -f "$cache_file" ]]; then
     # shellcheck disable=SC1090
@@ -148,6 +154,9 @@ cleanup(){
 # Socket {{{
 
 mpv_ipc(){
+  # Check for dependencies
+  deps socat || return 1
+
   local command="$1"
 
   if [[ -S "$socket_file" ]]; then
@@ -215,6 +224,9 @@ daemon(){
 
 # Quit {{{
 quit(){
+  # Check for dependencies
+  deps xwallpaper || return 1
+
   # Generate frame
   extract_frame
 
