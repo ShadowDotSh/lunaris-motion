@@ -7,6 +7,24 @@
 # Safeguard
 set -euo pipefail
 IFS=$'\n\t'
+
+log(){
+  printf '[%s]: %s\n' "$(date +'%Y-%m-%d %H:%M:%S')" "$*" >&2
+  notify-send " Lunaris Wallpaper" "$*"
+}
+
+deps(){
+  local dependency missing=0
+
+  for dependency in "$@"; do
+    if ! command -v "$dependency" &>/dev/null; then
+      log "[ERROR]: $dependency not found"
+      missing=$((missing + 1))
+    fi
+  done
+
+  return "$(( missing > 0 ))"
+}
 # }}}
 
 # Variables {{{
@@ -18,17 +36,6 @@ LUNARIS_MOTION_SYSTEM_DIR="/etc/lunaris/motion"
 # Files
 LUNARIS_MOTION_FRAME_FILE="$LUNARIS_MOTION_CACHE_DIR/frame.png"
 LUNARIS_MOTION_SOCKET_FILE="/run/user/$UID/lunaris-motion.sock"
-# }}}
-
-# Functions {{{
-
-# Log {{{
-
-log()
-{
-  echo "[$(date +'%Y-%m-%d %H:%M:%S')]: $*" >&2
-  notify-send "[ Lunaris-Motion] $*"
-}
 # }}}
 
 # Selection {{{
@@ -242,8 +249,6 @@ COMMANDS:
 
 EOF
 }
-# }}}
-
 # }}}
 
 # Master {{{
