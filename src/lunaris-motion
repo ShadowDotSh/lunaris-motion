@@ -29,13 +29,18 @@ deps(){
 
 # Variables {{{
 
-# Directories
-LUNARIS_MOTION_CACHE_DIR="$HOME/.cache/lunaris/motion"
-LUNARIS_MOTION_SYSTEM_DIR="/etc/lunaris/motion"
+# Set cache
+cache_dir="$HOME/.cache/lunaris/motion"
+mkdir -p "$cache_dir"
+cache_file="$cache_dir/last"
+frame_file="$cache_dir/frame.png"
 
-# Files
-LUNARIS_MOTION_FRAME_FILE="$LUNARIS_MOTION_CACHE_DIR/frame.png"
-LUNARIS_MOTION_SOCKET_FILE="/run/user/$UID/lunaris-motion.sock"
+# Set config
+config_dir="/etc/lunaris/motion"
+socket_file="/run/user/$UID/lunaris-motion.sock"
+
+# Set empty
+video_file=""
 # }}}
 
 # Selection {{{
@@ -72,14 +77,14 @@ select_wallpaper(){
   local selected
 
   # Select Wallpaper
-  selected="$(rofi -config "$LUNARIS_MOTION_SYSTEM_DIR/config/lunaris-motion.rasi" \
+  selected="$(rofi -config "$config_dir/rofi.rasi" \
     -show recursivebrowser -recursivebrowser-directory "$wallpaper_dir" 2>/dev/null)"
 
   # Exit safeguard
   [[ -z "$selected" ]] && exit 0
 
   # Save on cache
-  printf 'LUNARIS_MOTION_FILE="%s"\n' "$selected" >"$LUNARIS_MOTION_CACHE_DIR/last"
+  printf 'video_file="%s"\n' "$selected" >"$cache_file"
 }
 # }}}
 
@@ -87,28 +92,28 @@ select_wallpaper(){
 
 player(){
   # Source cached selection
-  if [[ -f "$LUNARIS_MOTION_CACHE_DIR/last" ]]; then
-    # shellcheck disable=SC1091
-    source "$LUNARIS_MOTION_CACHE_DIR/last"
+  if [[ -f "$cache_file" ]]; then
+    # shellcheck disable=SC1090
+    source "$cache_file"
   else
     log "[ERROR]: Cache file not found"
     exit 1
   fi
 
   # Check for mpv config
-  if [[ ! -f "$LUNARIS_MOTION_SYSTEM_DIR/mpv/mpv.conf" ]]; then
+  if [[ ! -f "$config_dir/mpv.conf" ]]; then
     log "[ERROR]: Mpv configuration not found"
     exit 1
   fi
 
   # Check for existing video file
-  if [[ ! -f "$LUNARIS_MOTION_FILE" ]]; then
+  if [[ ! -f "$video_file" ]]; then
     log "[ERROR]: Video selected on cache not found"
     exit 1
   fi
 
   # Change video on existing player
-  if pgrep xwinwrap --quiet && [[ -S "$LUNARIS_MOTION_SOCKET_FILE" ]]; then
+  if pgrep xwinwrap --quiet && [[ -S "$socket_file" ]]; then
     player_replace
   else
     # Kill old instances
@@ -116,7 +121,7 @@ player(){
 
     # Start new player
     xwinwrap -b -d -fdt -fs -nf -ovr -s -sp -st -- \
-      mpv -wid WID "$LUNARIS_MOTION_FILE" --config-dir="$LUNARIS_MOTION_SYSTEM_DIR/mpv" --input-ipc-server="$LUNARIS_MOTION_SOCKET_FILE" --script="$LUNARIS_MOTION_SYSTEM_DIR/mpv/lunaris-motion.lua" \
+      mpv -wid WID "$video_file" --config-dir="$config_dir" --input-ipc-server="$socket_file" --script="$config_dir/mpv.lua" \
       --fullscreen --panscan=1 --no-audio --loop \
       --input-default-bindings=no --osc=no --osd-level=0 --terminal=no 2>/dev/null
   fi
@@ -130,13 +135,13 @@ cleanup()
   fi
 
   # Kill daemon
-  if pgrep -f "$LUNARIS_MOTION_SYSTEM_DIR/addons/daemon.sh" >/dev/null; then 
-    pkill -f "$LUNARIS_MOTION_SYSTEM_DIR/addons/daemon.sh" >/dev/null
+  if pgrep -f "$config_dir/daemon.sh" >/dev/null; then 
+    pkill -f "$config_dir/daemon.sh" >/dev/null
   fi
 
   # Remove socket
-  if [[ -S "$LUNARIS_MOTION_SOCKET_FILE" ]]; then
-    rm -f "$LUNARIS_MOTION_SOCKET_FILE"
+  if [[ -S "$socket_file" ]]; then
+    rm -f "$socket_file"
   fi
 }
 # }}}
@@ -146,9 +151,9 @@ cleanup()
 mpv_ipc(){
   local command="$1"
 
-  if [[ -S "$LUNARIS_MOTION_SOCKET_FILE" ]]; then
+  if [[ -S "$socket_file" ]]; then
     printf '%s\n' "$command" \
-      | socat - UNIX-CONNECT:"$LUNARIS_MOTION_SOCKET_FILE" >/dev/null
+      | socat - UNIX-CONNECT:"$socket_file" >/dev/null
   else
     log "[ERROR]: Socket connection failed"
     return 1
@@ -169,7 +174,7 @@ player_replace(){
   local payload
 
   # Get current wallpaper
-  payload="$(printf '{"command": ["loadfile", "%s", "replace"]}\n' "$LUNARIS_MOTION_FILE")"
+  payload="$(printf '{"command": ["loadfile", "%s", "replace"]}\n' "$video_file")"
 
   # Replace video
   mpv_ipc "$payload"
@@ -179,7 +184,7 @@ extract_frame(){
   local payload
 
   # Get current frame
-  payload="$(printf '{"command": ["screenshot-to-file", "%s", "video"]}\n' "$LUNARIS_MOTION_FRAME_FILE")"
+  payload="$(printf '{"command": ["screenshot-to-file", "%s", "video"]}\n' "$frame_file")"
 
   # Pause the video to generate frame
   player_pause
@@ -189,7 +194,7 @@ extract_frame(){
 
   # Wait for the frame
   SECONDS=0
-  while [[ ! -s "$LUNARIS_MOTION_FRAME_FILE" ]]; do
+  while [[ ! -s "$frame_file" ]]; do
     if ((SECONDS >= 10)); then
       log "[ERROR]: Timed out waiting for frame"
       return 1
@@ -204,8 +209,8 @@ extract_frame(){
 daemon()
 {
   # Start daemon
-  if ! pgrep -f "$LUNARIS_MOTION_SYSTEM_DIR/addons/daemon.sh" >/dev/null; then 
-    nohup "$LUNARIS_MOTION_SYSTEM_DIR/addons/daemon.sh" >/dev/null 2>&1 &
+  if ! pgrep -f "$config_dir/daemon.sh" >/dev/null; then 
+    nohup "$config_dir/daemon.sh" >/dev/null 2>&1 &
   fi
 }
 # }}}
@@ -217,7 +222,7 @@ quit()
   extract_frame
 
   # Apply wallpaper
-  xwallpaper --zoom "$LUNARIS_MOTION_FRAME_FILE"
+  xwallpaper --zoom "$frame_file"
 
   # Run cleanup
   cleanup
