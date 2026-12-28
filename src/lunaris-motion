@@ -166,59 +166,59 @@ cleanup()
 
 # Socket {{{
 
-player_play()
-{
-  # Resume player
+mpv_ipc(){
+  local command="$1"
+
   if [[ -S "$LUNARIS_MOTION_SOCKET_FILE" ]]; then
-    printf '%s\n' '{ "command": ["set_property", "pause", false] }' | socat - UNIX-CONNECT:"$LUNARIS_MOTION_SOCKET_FILE" >/dev/null
+    printf '%s\n' "$command" \
+      | socat - UNIX-CONNECT:"$LUNARIS_MOTION_SOCKET_FILE" >/dev/null
   else
+    log "[ERROR]: Socket connection failed"
     return 1
   fi
 }
 
-player_pause()
-{
+player_play(){
+  # Play player
+  mpv_ipc '{ "command": ["set_property", "pause", false] }'
+}
+
+player_pause(){
   # Pause player
-  if [[ -S "$LUNARIS_MOTION_SOCKET_FILE" ]]; then
-    printf '%s\n' '{ "command": ["set_property", "pause", true] }' | socat - UNIX-CONNECT:"$LUNARIS_MOTION_SOCKET_FILE" >/dev/null
-  else
-    return 1
-  fi
+  mpv_ipc '{ "command": ["set_property", "pause", true] }'
 }
 
-player_replace()
-{
+player_replace(){
+  local payload
+
+  # Get current wallpaper
+  payload="$(printf '{"command": ["loadfile", "%s", "replace"]}\n' "$LUNARIS_MOTION_FILE")"
+
   # Replace video
-  if [[ -S "$LUNARIS_MOTION_SOCKET_FILE" ]]; then
-    printf '{"command": ["loadfile", "%s", "replace"]}\n' "$LUNARIS_MOTION_FILE" | socat - UNIX-CONNECT:"$LUNARIS_MOTION_SOCKET_FILE" >/dev/null
-  else
-    return 1
-  fi
+  mpv_ipc "$payload"
 }
 
-extract_frame()
-{
-  # Save frame on disk
-  if [[ -S "$LUNARIS_MOTION_SOCKET_FILE" ]]; then
-    # Pause the video to generate frame
-    player_pause
+extract_frame(){
+  local payload
 
-    # Generate the frame
-    printf '{"command": ["screenshot-to-file", "%s", "video"]}\n' "$LUNARIS_MOTION_FRAME_FILE" | socat - UNIX-CONNECT:"$LUNARIS_MOTION_SOCKET_FILE" >/dev/null
+  # Get current frame
+  payload="$(printf '{"command": ["screenshot-to-file", "%s", "video"]}\n' "$LUNARIS_MOTION_FRAME_FILE")"
 
-    # Wait for the frame
-    SECONDS=0
-    while [[ ! -s "$LUNARIS_MOTION_FRAME_FILE" ]]; do
-      if ((SECONDS >= 10)); then
-        log "[ERROR]: Timed out waiting for frame"
-        return 1
-      fi
-      sleep 1
-    done
-  else
-    log "[ERROR]: Frame extraction failed"
-    return 1
-  fi
+  # Pause the video to generate frame
+  player_pause
+
+  # Generate the frame
+  mpv_ipc "$payload"
+
+  # Wait for the frame
+  SECONDS=0
+  while [[ ! -s "$LUNARIS_MOTION_FRAME_FILE" ]]; do
+    if ((SECONDS >= 10)); then
+      log "[ERROR]: Timed out waiting for frame"
+      return 1
+    fi
+    sleep 1
+  done
 }
 # }}}
 
