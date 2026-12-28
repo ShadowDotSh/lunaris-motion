@@ -265,57 +265,6 @@ gen_config()
 }
 # }}}
 
-# Menu {{{
-
-menu()
-{
-  local rofi_menu
-
-  # Display menu
-  rofi_menu="$(printf '󰓓 Workshop\n󰈫 Videos\n󰦛 Restore\n󱨘 Daemonless\n󰐌 Play\n󰏥 Pause\n󰰱 Kill' | rofi -dmenu -sync -i -p ' Lunaris-Motion:')"
-
-  # Handle selection
-  case "$rofi_menu" in
-    "󰓓 Workshop")
-      workshop_dir
-      select_wallpaper
-      player
-      daemon
-    ;;
-
-    "󰈫 Videos")
-      videos_dir
-      select_wallpaper
-      player
-      daemon
-    ;;
-
-    "󰦛 Restore")
-      cleanup
-      player
-      daemon
-    ;;
-
-    "󱨘 Daemonless")
-      cleanup
-      player
-    ;;
-
-    "󰐌 Play")
-      player_play
-    ;;
-
-    "󰏥 Pause")
-      player_pause
-    ;;
-
-    "󰰱 Kill")
-      quit
-    ;;
-  esac
-}
-# }}}
-
 # Help {{{
 
 show_help()
@@ -335,7 +284,6 @@ COMMANDS:
   --pause            Pause wallpaper
   --frame            Extract current wallpaper frame
 
-  --menu             Open options on rofi
   --gen-config       Generate example config
 
   -h|--help          Display this help message
@@ -388,10 +336,6 @@ case "${1:-}" in
 
   -k | --kill)
     quit
-  ;;
-
-  --menu)
-    menu
   ;;
 
   -h | --help)
