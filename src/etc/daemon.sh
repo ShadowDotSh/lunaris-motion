@@ -1,14 +1,10 @@
 #!/usr/bin/env bash
 # Author: ShadowDotSh
-# vim:foldmethod=marker
 
-# Set empty variables
+# Set empty
 last_status=""
 
-# Player Status {{{
-
-player_status()
-{
+player_status(){
   # Send signal to master pause player
   if [[ "$pause_player" != "$last_status" ]]; then
     if [[ "$pause_player" = "yes" ]]; then
@@ -21,9 +17,6 @@ player_status()
     last_status="$pause_player"
   fi
 }
-# }}}
-
-# Window monitor {{{
 
 # Detect open windows
 while IFS= read -r window_id; do
@@ -37,4 +30,3 @@ while IFS= read -r window_id; do
   player_status
 
 done < <(xprop -spy -root _NET_ACTIVE_WINDOW)
-# }}}
