@@ -127,8 +127,7 @@ player(){
   fi
 }
 
-cleanup()
-{
+cleanup(){
   # Kill window
   if pgrep lunaris-wrap >/dev/null; then
     pkill lunaris-wrap >/dev/null
@@ -206,8 +205,7 @@ extract_frame(){
 
 # Slave {{{
 
-daemon()
-{
+daemon(){
   # Start daemon
   if ! pgrep -f "$config_dir/daemon.sh" >/dev/null; then 
     nohup "$config_dir/daemon.sh" >/dev/null 2>&1 &
@@ -216,8 +214,7 @@ daemon()
 # }}}
 
 # Quit {{{
-quit()
-{
+quit(){
   # Generate frame
   extract_frame
 
@@ -232,25 +229,24 @@ quit()
 
 # Help {{{
 
-show_help()
-{
+show_help(){
   cat <<EOF
 USAGE:
   lunaris-motion     <command>
 
 COMMANDS:
-  -w|--workshop      Select wallpaper from workshop
-  -v|--video         Select wallpaper from videos
-  -vd|--video-directory Select wallpaper from a directory
-  -r|--restore       Restore last wallpaper with daemon
-  -d|--daemonless    Restore last wallpaper without daemon
-  -k|--kill          Kill wallpaper
+  -w | --workshop         Select wallpaper from workshop
+  -v | --video            Select wallpaper from videos
+  -vd| --video-directory  Select wallpaper from a directory
+  -r | --restore          Restore last wallpaper with daemon
+  -d | --daemonless       Restore last wallpaper without daemon
+  -k | --kill             Exit player
 
-  --play             Resume wallpaper
-  --pause            Pause wallpaper
-  --frame            Extract current wallpaper frame
+  --play                  Resume wallpaper
+  --pause                 Pause wallpaper
+  --frame                 Extract current wallpaper frame
 
-  -h|--help          Display this help message
+  -h | --help             Display this help message
 
 EOF
 }
@@ -324,7 +320,7 @@ while [[ $# -gt 0 ]]; do
     ;;
 
     *)
-      show_help
+      log "[ERROR]: Invalid option, use -h for help"
       shift 1
       exit 1
     ;;
