@@ -113,25 +113,25 @@ player(){
   fi
 
   # Change video on existing player
-  if pgrep xwinwrap --quiet && [[ -S "$socket_file" ]]; then
+  if pgrep lunaris-wrap >/dev/null && [[ -S "$socket_file" ]]; then
     player_replace
   else
-    # Kill old instances
     cleanup
 
     # Start new player
-    xwinwrap -b -d -fdt -fs -nf -ovr -s -sp -st -- \
-      mpv -wid WID "$video_file" --config-dir="$config_dir" --input-ipc-server="$socket_file" --script="$config_dir/mpv.lua" \
-      --fullscreen --panscan=1 --no-audio --loop \
-      --input-default-bindings=no --osc=no --osd-level=0 --terminal=no 2>/dev/null
+    lunaris-wrap --daemon --override-redirect --fullscreen --no-focus -- \
+      mpv -wid WID "$video_file" \
+        --config-dir="$config_dir" --input-ipc-server="$socket_file" --script="$config_dir/mpv.lua" \
+        --fullscreen --panscan=1 --no-audio --loop \
+        --input-default-bindings=no --osc=no --osd-level=0 --terminal=no
   fi
 }
 
 cleanup()
 {
   # Kill window
-  if pgrep xwinwrap >/dev/null; then
-    pkill xwinwrap >/dev/null
+  if pgrep lunaris-wrap >/dev/null; then
+    pkill lunaris-wrap >/dev/null
   fi
 
   # Kill daemon
